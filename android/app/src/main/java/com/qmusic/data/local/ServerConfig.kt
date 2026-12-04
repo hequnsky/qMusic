@@ -25,16 +25,16 @@ object ServerConfig {
     private const val RELEASE_BASE_URL = "http://10.0.2.2:3300/"
 
     /**
-     * 线上环境地址：Cloudflare Quick Tunnel 指向本机 :3300 网关，
-     * 手机走移动网络/任意 WiFi 均可访问（HTTPS，无需配置 network_security_config）。
+     * 线上环境地址：自有服务器 103.236.89.231:3000 上的 qMusic 网关（Docker 容器）。
+     * 手机走移动网络/任意 WiFi 均可访问（HTTP 明文，network_security_config 已全局允许）。
      *
-     * ⚠️ Quick Tunnel 域名随 cloudflared 进程重启而变化，更换后需同步更新此常量；
-     * 优先由远程 server-address.json 下发，此常量仅作远程配置不可达时的兜底。
+     * ⚠️ 服务器 IP 或端口若变更，优先由远程 server-address.json 下发（改完 push 即可），
+     * 此常量仅作远程配置不可达时的兜底，需同步更新并重新发版。
      */
-    const val ONLINE_BASE_URL = "https://cooperative-badly-elect-boundary.trycloudflare.com/"
+    const val ONLINE_BASE_URL = "http://103.236.89.231:3000/"
 
-    /** 局域网直连地址（手机与电脑同一 WiFi 时最快，隧道失效时的兜底） */
-    private const val LAN_BASE_URL = "http://192.168.0.56:3300/"
+    /** 备用直连地址（与线上同机，远程配置与首选都不可达时的兜底） */
+    private const val LAN_BASE_URL = "http://103.236.89.231:3000/"
 
     /**
      * 默认服务地址（按构建类型区分）。
@@ -243,7 +243,10 @@ object ServerConfig {
         null
     }
 
-    /** 当前是否正在使用线上环境 */
-    fun isOnline(context: Context): Boolean =
-        getBaseUrl(context).startsWith("https://")
+    /** 当前是否正在使用公网环境（含自建服务器 HTTP 地址，不再局限于 https） */
+    fun isOnline(context: Context): Boolean {
+        val url = getBaseUrl(context)
+        return url.startsWith("https://") ||
+            (url.startsWith("http://") && !isPrivateHost(url))
+    }
 }
