@@ -1,0 +1,32 @@
+name: API Probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe public API from external runner
+        run: |
+          IP=103.236.89.231
+          {
+            echo "Time (UTC): $(date -u)"
+            echo "Runner IP: $(curl -s --connect-timeout 5 https://api.ipify.org 2>/dev/null)"
+            echo "=== Gateway :3000 /personalized ==="
+            curl -sS --connect-timeout 10 --max-time 20 -D - "http://$IP:3000/personalized?limit=1" -o /tmp/b1 2>&1 | head -8
+            echo "BODY:"; head -c 300 /tmp/b1 2>/dev/null; echo
+            echo "=== Gateway :3000 /multi/sources ==="
+            curl -sS --connect-timeout 10 --max-time 20 -w "\nHTTP=%{http_code} TYPE=%{content_type}\n" "http://$IP:3000/multi/sources" 2>&1 | head -c 400; echo
+            echo "=== Netease :3001 ==="
+            curl -sS --connect-timeout 10 --max-time 20 -w "\nHTTP=%{http_code} TYPE=%{content_type}\n" "http://$IP:3001/personalized?limit=1" 2>&1 | head -c 300; echo
+            echo "=== Musiclib :3100 ==="
+            curl -sS --connect-timeout 10 --max-time 20 -w "\nHTTP=%{http_code} TYPE=%{content_type}\n" "http://$IP:3100/health" 2>&1 | head -c 300; echo
+          } > probe-api-result.txt
+          cat probe-api-result.txt
+          git config user.name probe
+          git config user.email probe@local
+          git add probe-api-result.txt
+          git commit -m "chore: api probe result" || true
+          git push || true
