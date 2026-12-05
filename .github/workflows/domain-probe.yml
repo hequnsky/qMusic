@@ -1,0 +1,26 @@
+name: domain-probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe from public internet
+        run: |
+          OUT="domain-probe-result.txt"
+          echo "RUNNER_IP=$(curl -s ifconfig.me)" > $OUT
+          echo "TIME=$(date -u +%FT%TZ)" >> $OUT
+          probe() {
+            name="$1"; url="$2"
+            echo "--- $name | $url" >> $OUT
+            curl -sS -m 20 -o /tmp/body -D /tmp/hdr -w "HTTP=%{http_code} TYPE=%{content_type} IP=%{remote_ip}\n" "$url" >> $OUT 2>&1 || echo "curl failed" >> $OUT
+            echo -n "SERVER_HDR=" >> $OUT; grep -i '^server:' /tmp/hdr | head -1 >> $OUT
+            echo -n "BODY=" >> $OUT; head -c 180 /tmp/body >> $OUT; echo >> $OUT
+          }
+          probe "hequn_https" "https://hequn.cc/multi/sources"
+          probe "hequn_http"  "http://hequn.cc/multi/sources"
+          probe "ip_56316"    "http://103.236.89.231:56316/multi/sources"
+          probe "tunnel"      "https://similarly-performing-aluminum-wav.trycloudflare.com/multi/sources"
+          git config user.name probe && git config user.email probe@x.com
+          git add $OUT && git commit -m "probe result" && git push
